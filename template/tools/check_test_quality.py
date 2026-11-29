@@ -104,8 +104,9 @@ def check_file(path: Path) -> list[Issue]:
     return issues
 
 
-def check_test(func: ast.FunctionDef | ast.AsyncFunctionDef, helpers: set[str],
-               report: Reporter) -> None:
+def check_test(
+    func: ast.FunctionDef | ast.AsyncFunctionDef, helpers: set[str], report: Reporter
+) -> None:
     if not contains_assertion(func, helpers):
         report(func, "T001", f"`{func.name}` has no assertion: it can never fail")
 

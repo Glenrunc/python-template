@@ -22,8 +22,17 @@ description:
 
 author_name:
   type: str
-  help: Author name
-  default: ""
+  help: Author name (used in LICENSE and pyproject)
+  validator: "{% if not author_name %}Required{% endif %}"
+
+license:
+  type: str
+  help: License
+  default: MIT
+  choices:
+    MIT (permissive, short): MIT
+    Apache-2.0 (permissive, patent grant): Apache-2.0
+    Proprietary (all rights reserved): Proprietary
 
 python_version:
   type: str

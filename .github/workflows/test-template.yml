@@ -1,0 +1,71 @@
+name: Test template
+
+# Generates a project from the template and runs every check on it, so the template
+# cannot silently rot (new ruff rules, tool updates, broken Jinja...).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"  # weekly: catches breakage from new tool releases
+
+permissions:
+  contents: read
+
+jobs:
+  generate-and-check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python_version: ["3.12", "3.13"]
+        license: ["MIT", "Proprietary"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # copier needs tags and history
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Generate project
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.com"
+          uvx copier copy --defaults --vcs-ref HEAD --trust \
+            --data project_name="Demo App" \
+            --data description="Generated in CI" \
+            --data author_name="CI" \
+            --data python_version="${{ matrix.python_version }}" \
+            --data license="${{ matrix.license }}" \
+            . "${RUNNER_TEMP}/demo"
+
+      - name: Install
+        working-directory: ${{ runner.temp }}/demo
+        run: |
+          git init -q && git add -A
+          uv sync
+
+      - name: All checks
+        working-directory: ${{ runner.temp }}/demo
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pyright
+          uv run lint-imports
+          uv run python tools/check_test_quality.py
+          uv run pytest --cov
+          uv run pre-commit run --all-files
+
+      - name: Claude Code hooks behave
+        working-directory: ${{ runner.temp }}/demo
+        run: |
+          # Stop gate passes on the clean project
+          out=$(echo "{\"stop_hook_active\":false,\"cwd\":\"$PWD\"}" | python3 .claude/hooks/stop_gate.py)
+          test -z "$out" || { echo "stop gate blocked a clean project: $out"; exit 1; }
+          # enforce_uv blocks bare pip (`! cmd` would not fail the step under set -e)
+          if echo '{"tool_input":{"command":"pip install x"}}' | python3 .claude/hooks/enforce_uv.py; then
+            echo "enforce_uv did not block pip"; exit 1
+          fi
+          # Stop gate blocks a test without assertion
+          printf 'def test_bad() -> None:\n    x = 1\n' > tests/test_bad.py
+          echo "{\"stop_hook_active\":false,\"cwd\":\"$PWD\"}" | python3 .claude/hooks/stop_gate.py | grep -q '"decision": "block"'

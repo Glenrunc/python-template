@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stop hook: quality gate before Claude declares a turn finished.
 
-Runs ruff, pyright, the test-quality checker and pytest when Python files changed.
+Runs ruff, pyright, import-linter, the test-quality checker and pytest when Python files changed.
 On failure, blocks the stop once and asks Claude to fix the issues (or report a blocker). The
 `stop_hook_active` guard prevents infinite loops: the second stop always passes.
 """
@@ -20,6 +20,7 @@ CHECKS: list[tuple[str, list[str]]] = [
     ("ruff check", ["uv", "run", "--quiet", "ruff", "check", "--output-format=concise", "."]),
     ("ruff format", ["uv", "run", "--quiet", "ruff", "format", "--check", "."]),
     ("pyright", ["uv", "run", "--quiet", "pyright"]),
+    ("architecture", ["uv", "run", "--quiet", "lint-imports"]),
     ("test quality", ["uv", "run", "--quiet", "python", "tools/check_test_quality.py"]),
     ("pytest", ["uv", "run", "--quiet", "pytest", "-x", "-q"]),
 ]

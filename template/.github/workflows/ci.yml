@@ -6,7 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "0 4 * * 1"  # weekly mutation run, Monday 04:00 UTC
+    - cron: "0 4 * * 1"  # weekly: mutation testing + fresh vulnerability scan, Monday 04:00 UTC
+
+permissions:
+  contents: read
 
 jobs:
   quality:
@@ -24,13 +27,33 @@ jobs:
         run: uv run ruff format --check .
       - name: Types
         run: uv run pyright
+      - name: Architecture
+        run: uv run lint-imports
       - name: Test quality
         run: uv run python tools/check_test_quality.py
       - name: Tests
         run: uv run pytest --cov --cov-report=term-missing
 
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # gitleaks scans the full history
+      - uses: astral-sh/setup-uv@v7
+      - name: Vulnerable dependencies (pip-audit)
+        run: |
+          uv export --format requirements-txt --no-emit-project --all-groups --quiet > requirements-audit.txt
+          uvx pip-audit -r requirements-audit.txt --strict --disable-pip
+      - name: Secrets in git history (gitleaks)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks git . --redact --no-banner
+
   mutation:
-    # Slow: runs weekly or on demand (Actions tab > CI > Run workflow), not on every push.
+    # Slow: weekly or on demand (Actions tab > CI > Run workflow), not on every push.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:

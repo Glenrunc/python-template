@@ -5,6 +5,9 @@ description = "{{ description }}"
 readme = "README.md"
 requires-python = ">={{ python_version }}"
 authors = [{ name = "{{ author_name }}" }]
+{% if license != "Proprietary" %}license = "{{ license }}"
+license-files = ["LICENSE"]
+{% endif %}
 dependencies = []
 
 [dependency-groups]
@@ -12,6 +15,7 @@ dev = [
     "pre-commit>=4.7",
     "pyright>=1.1.414",
     "pytest>=9.2",
+    "import-linter>=2.17",
     "mutmut>=3.9",
     "pytest-cov>=7.0",
     "ruff>=0.17",
@@ -41,6 +45,7 @@ select = [
     "PL",       # pylint (size/complexity rules)
     "PT",       # pytest style
     "RUF",      # ruff-specific
+    "S",        # security (bandit): eval, shell=True, hard-coded secrets...
 ]
 ignore = [
     "PLR2004",  # magic values: too noisy
@@ -55,7 +60,10 @@ max-branches = 12
 max-public-methods = 10
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["PLR0913", "PLR0915"]
+"tests/**" = ["PLR0913", "PLR0915", "S101"]  # assert is the point of tests
+# Tooling scripts call trusted local executables (uv, git) via subprocess.
+".claude/hooks/**" = ["S603", "S607"]
+"tools/**" = ["S603", "S607"]
 
 # ------------------------------------------------------------- pyright
 [tool.pyright]
@@ -85,3 +93,19 @@ exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "if __name__ =
 [tool.mutmut]
 paths_to_mutate = ["src/"]
 tests_dir = ["tests/"]
+
+# ------------------------------------------------------- import-linter
+# Architecture contract: a layer may import the layers below it, never above.
+# Layers in parentheses are optional: create them as the project grows.
+#   entrypoints  CLI / API / main: wiring, no logic
+#   adapters     I/O implementations: DB, HTTP clients, files, external services
+#   services     use cases: orchestrate domain + ports
+#   domain       pure business logic and Protocols (ports); no I/O, no frameworks
+[tool.importlinter]
+root_package = "{{ package_name }}"
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture (outer may import inner, never the reverse)"
+type = "layers"
+containers = ["{{ package_name }}"]
+layers = ["(entrypoints)", "(adapters)", "(services)", "(domain)"]

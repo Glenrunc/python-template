@@ -1,3 +1,6 @@
 """{{ description or project_name }}."""
 
-__version__ = "0.1.0"
+from importlib.metadata import version
+
+# Single source of truth: the version in pyproject.toml (bump with `uv version --bump`).
+__version__ = version("{{ project_name | lower | replace(' ', '-') }}")

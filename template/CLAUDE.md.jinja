@@ -12,17 +12,36 @@ This project is managed by **uv**. Never call `pip`, `python` or tools directly.
 - Tests: `uv run pytest`
 - Lint + format: `uv run ruff check --fix . && uv run ruff format .`
 - Types: `uv run pyright`
+- Architecture contracts: `uv run lint-imports`
 - Test quality: `uv run python tools/check_test_quality.py`
 - Mutation testing (slow): `uv run mutmut run && uv run mutmut results`
+- Version: `uv version --short` / bump: `uv version --bump patch|minor|major`
 
-Hooks enforce this automatically: ruff runs after each edit, and ruff + pyright + the
-test-quality checker + pytest run before you finish a turn. Fix what they report; never silence a rule (`noqa`,
-`type: ignore`, config change) without stating why in your summary.
+Hooks enforce this automatically: ruff runs after each edit, and ruff + pyright +
+import-linter + the test-quality checker + pytest run before you finish a turn. Fix what
+they report; never silence a rule (`noqa`, `type: ignore`, config change) without stating
+why in your summary.
 
 ## Layout
 
 - `src/{{ package_name }}/`: application code (src layout, typed: `py.typed`)
 - `tests/`: pytest tests, mirroring the `src/` structure
+- `tools/`: project tooling scripts (not shipped)
+
+### Architecture layers
+
+Enforced by import-linter (`[tool.importlinter]` in `pyproject.toml`). A layer may import
+the layers below it, never above. Create a layer only when you have code for it.
+
+| Layer | Package | Contains |
+|---|---|---|
+| entrypoints | `{{ package_name }}.entrypoints` | CLI, API routes, `main`: parse input, wire dependencies, call services. No logic. |
+| adapters | `{{ package_name }}.adapters` | I/O implementations: DB, HTTP clients, files, external services. |
+| services | `{{ package_name }}.services` | Use cases: orchestrate domain logic through Protocols (ports). |
+| domain | `{{ package_name }}.domain` | Pure business logic, dataclasses, Protocols. No I/O, no frameworks. |
+
+Small projects may keep everything in a few top-level modules; introduce layers when the
+code needs them. Never change the contract to make a violation pass: fix the dependency.
 
 ## Design rules
 
@@ -64,6 +83,20 @@ Mutation testing verifies that tests actually catch bugs: it introduces small ch
   `uv run mutmut show <mutant-name>`. Surviving mutants = bugs the tests would miss.
 - Coverage floor: 80% branch coverage (`uv run pytest --cov`). Coverage says what ran,
   not what was checked; mutation score is the real signal.
+
+## Commits and releases
+
+- Commit messages follow **Conventional Commits** (enforced by a commit-msg hook):
+  `feat: ...`, `fix: ...`, `docs: ...`, `refactor: ...`, `test: ...`, `chore: ...`,
+  `ci: ...`; `feat!:` or a `BREAKING CHANGE:` footer for breaking changes.
+- The version lives **only** in `pyproject.toml`. Never hard-code it elsewhere; read it
+  with `importlib.metadata.version`.
+- Release (only when the user asks):
+  1. `uv version --bump patch|minor|major` (semantic versioning)
+  2. `git commit -am "chore: release vX.Y.Z"`
+  3. `git tag vX.Y.Z && git push && git push --tags`
+  The `Release` workflow checks that the tag matches the version, runs all checks, builds
+  the package and publishes a GitHub Release with generated notes.
 
 ## Definition of done
 
