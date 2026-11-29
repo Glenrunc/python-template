@@ -12,9 +12,11 @@ This project is managed by **uv**. Never call `pip`, `python` or tools directly.
 - Tests: `uv run pytest`
 - Lint + format: `uv run ruff check --fix . && uv run ruff format .`
 - Types: `uv run pyright`
+- Test quality: `uv run python tools/check_test_quality.py`
+- Mutation testing (slow): `uv run mutmut run && uv run mutmut results`
 
-Hooks enforce this automatically: ruff runs after each edit, and ruff + pyright + pytest
-run before you finish a turn. Fix what they report; never silence a rule (`noqa`,
+Hooks enforce this automatically: ruff runs after each edit, and ruff + pyright + the
+test-quality checker + pytest run before you finish a turn. Fix what they report; never silence a rule (`noqa`,
 `type: ignore`, config change) without stating why in your summary.
 
 ## Layout
@@ -33,6 +35,33 @@ run before you finish a turn. Fix what they report; never silence a rule (`noqa`
   Composition over inheritance.
 - No speculative abstraction: no interface, factory or base class without a second real
   implementation or a concrete testing need. When in doubt, choose the simpler design.
+
+## Testing rules
+
+A test is only useful if it fails when the behaviour it covers is broken.
+
+- Assert on **observable behaviour and concrete values** (return values, state, raised
+  errors, outputs), not on implementation details or "it ran without crashing".
+- Never write tests that cannot fail: no `assert True`, no `assert x == x`, no test without
+  an assertion, no `try/except: pass`. `tools/check_test_quality.py` enforces this.
+- Never compute the expected value with the code under test. Hard-code expected values or
+  derive them independently.
+- Mock only external boundaries (network, filesystem, clock, randomness). Never mock the
+  unit under test, and never assert only that a mock was called when you can check a result.
+- Cover edge cases and error paths, not only the happy path: empty input, boundaries,
+  invalid input, exceptions.
+- **Never modify, weaken, skip or delete a test to make it pass.** If a test is wrong, say
+  so explicitly and explain why before changing it. `skip`/`xfail` require `reason=`.
+- When you write a test for new code, check that it fails without the implementation (or
+  with a deliberately broken one) before considering it valid.
+
+Mutation testing verifies that tests actually catch bugs: it introduces small changes in
+`src/` (e.g. `<` → `<=`) and checks that at least one test fails.
+
+- Run: `uv run mutmut run`, then `uv run mutmut results` (surviving mutants = missed bugs).
+- Inspect one: `uv run mutmut show <mutant-name>`.
+- Coverage floor: 80% branch coverage (`uv run pytest --cov`). Coverage says what ran,
+  not what was checked; mutation score is the real signal.
 
 ## Definition of done
 

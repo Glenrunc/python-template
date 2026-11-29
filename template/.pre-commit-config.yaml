@@ -27,3 +27,9 @@ repos:
         language: system
         types_or: [python, pyi]
         pass_filenames: false
+      - id: test-quality
+        name: test quality (tests that cannot fail)
+        entry: uv run python tools/check_test_quality.py
+        language: system
+        files: ^tests/
+        pass_filenames: false
