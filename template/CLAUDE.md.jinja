@@ -58,8 +58,10 @@ A test is only useful if it fails when the behaviour it covers is broken.
 Mutation testing verifies that tests actually catch bugs: it introduces small changes in
 `src/` (e.g. `<` → `<=`) and checks that at least one test fails.
 
-- Run: `uv run mutmut run`, then `uv run mutmut results` (surviving mutants = missed bugs).
-- Inspect one: `uv run mutmut show <mutant-name>`.
+- Use the `mutation-testing` skill (`/mutation-testing`): it scopes the run to changed
+  modules, then kills or justifies every surviving mutant.
+- Manual: `uv run mutmut run "<package>.<module>*"`, `uv run mutmut results`,
+  `uv run mutmut show <mutant-name>`. Surviving mutants = bugs the tests would miss.
 - Coverage floor: 80% branch coverage (`uv run pytest --cov`). Coverage says what ran,
   not what was checked; mutation score is the real signal.
 
@@ -67,4 +69,7 @@ Mutation testing verifies that tests actually catch bugs: it introduces small ch
 
 - New behaviour has tests; bug fixes start with a failing test.
 - All hooks/checks pass.
+- When a task adds or changes logic in `src/`, run the `mutation-testing` skill on the
+  modules you touched and report the mutation score. Skip it only for pure refactors,
+  docs or config changes, and say so.
 - Summary states what changed, any design trade-off, and any rule you deliberately broke.
