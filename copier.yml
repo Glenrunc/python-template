@@ -1,0 +1,35 @@
+_subdirectory: template
+_min_copier_version: "9.0.0"
+
+project_name:
+  type: str
+  help: Project name (human readable)
+  validator: "{% if not project_name %}Required{% endif %}"
+
+package_name:
+  type: str
+  help: Python package name (import name)
+  default: "{{ project_name | lower | replace('-', '_') | replace(' ', '_') }}"
+  validator: >-
+    {% if not (package_name | regex_search('^[a-z][a-z0-9_]*$')) %}
+    Must be lowercase letters, digits and underscores, starting with a letter
+    {% endif %}
+
+description:
+  type: str
+  help: One-line description
+  default: ""
+
+author_name:
+  type: str
+  help: Author name
+  default: ""
+
+python_version:
+  type: str
+  help: Minimum Python version
+  default: "3.12"
+  choices:
+    - "3.11"
+    - "3.12"
+    - "3.13"
