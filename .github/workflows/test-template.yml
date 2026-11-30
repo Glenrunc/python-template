@@ -56,6 +56,21 @@ jobs:
           uv run pytest --cov
           uv run pre-commit run --all-files
 
+      - name: Mutation testing runs
+        working-directory: ${{ runner.temp }}/demo
+        # The generated weekly mutation job must at least start: mutmut runs the whole
+        # suite from its mutants/ copy, so every file a test loads must be copied there.
+        # The demo has almost no code, so "no test covers any mutant" is the expected stop.
+        run: |
+          set +e
+          uv run mutmut run --max-children 2 > mutmut.log 2>&1
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && ! grep -q "could not find any test case for any mutant" mutmut.log; then
+            cat mutmut.log
+            exit 1
+          fi
+
       - name: Claude Code hooks behave
         working-directory: ${{ runner.temp }}/demo
         run: |
