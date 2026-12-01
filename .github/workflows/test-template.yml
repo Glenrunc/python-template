@@ -26,6 +26,10 @@ jobs:
         with:
           fetch-depth: 0  # copier needs tags and history
       - uses: astral-sh/setup-uv@v7
+        with:
+          # The repo has no uv.lock/pyproject.toml to key the cache on, so it would
+          # never be invalidated; the generated project is resolved fresh each run.
+          enable-cache: false
 
       - name: Generate project
         run: |
